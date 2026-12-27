@@ -1,0 +1,16 @@
+# Binaries and build output
+bin/
+dist/
+*.exe
+*.out
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.crt
+
+# Local tools / temp
+*.log

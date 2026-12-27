@@ -1,0 +1,6 @@
+apiVersion: v2
+name: integration-aggregator
+description: Helm chart for the Integration Aggregator OAuth broker service
+type: application
+version: 0.1.0
+appVersion: "0.1.0"

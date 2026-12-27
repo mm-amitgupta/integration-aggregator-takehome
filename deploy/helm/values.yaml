@@ -1,0 +1,38 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/puttamanoj/integration-aggregator-takehome
+  tag: local
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+existingSecretName: openbao-auth
+
+env:
+  PORT: "8080"
+  OPENBAO_ADDR: http://openbao.openbao.svc.cluster.local:8200
+  OPENBAO_OAUTH_MOUNT: oauthapp
+  OAUTH_REDIRECT_URL: http://127.0.0.1:8080/callback
+  WORKER_COUNT: "4"
+  QUEUE_SIZE: "128"
+
+probes:
+  liveness:
+    path: /healthz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+  readiness:
+    path: /readyz
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
