@@ -1,0 +1,145 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Tests and integration smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MINIKUBE_PROFILE: integration-aggregator
+      KUBE_CONTEXT: integration-aggregator
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check formatting
+        run: |
+          files="$(gofmt -l $(find cmd internal tests -type f -name '*.go' -print))"
+          if [ -n "$files" ]; then
+            printf 'Go files need gofmt:\n%s\n' "$files"
+            exit 1
+          fi
+
+      - name: Run Go tests
+        run: go test ./...
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4.3.1
+
+      - name: Lint application chart
+        run: helm lint deploy/helm/integration-aggregator
+
+      - name: Set up Minikube
+        run: |
+          curl --fail --silent --show-error --location \
+            https://storage.googleapis.com/minikube/releases/v1.39.0/minikube-linux-amd64 \
+            --output "$RUNNER_TEMP/minikube"
+          sudo install "$RUNNER_TEMP/minikube" /usr/local/bin/minikube
+
+      - name: Provision OpenBao and deploy through clean-machine make up
+        run: make up
+
+      - name: Verify repeated make up is safe
+        run: make up
+
+      - name: Run live integration test
+        run: |
+          mkdir -p "$RUNNER_TEMP/integration-results"
+          set -o pipefail
+          make integration-test 2>&1 | tee "$RUNNER_TEMP/integration-results/integration-test.log"
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1.3.0
+        with:
+          k6-version: 1.4.2
+
+      - name: Run token retrieval load test
+        run: make perf-test PERF_REPORT="$RUNNER_TEMP/performance-report.md" PERF_RESULTS_DIR="$RUNNER_TEMP/performance-results"
+
+      - name: Upload integration test results
+        if: always()
+        uses: actions/upload-artifact@v6.0.0
+        with:
+          name: integration-and-performance-results-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/integration-results/
+            ${{ runner.temp }}/performance-report.md
+            ${{ runner.temp }}/performance-results/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Tear down assignment releases
+        if: always()
+        run: make down
+
+  publish:
+    name: Publish image and Helm chart
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3.11.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and publish container image
+        uses: docker/build-push-action@v6.18.0
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/integration-aggregator:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/integration-aggregator:latest
+
+      - name: Set up Helm
+        uses: azure/setup-helm@v4.3.1
+
+      - name: Package and publish Helm chart
+        env:
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_OWNER: ${{ github.repository_owner }}
+          CHART_VERSION: 0.1.${{ github.run_number }}
+          APP_VERSION: ${{ github.sha }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | helm registry login ghcr.io --username "$GHCR_USER" --password-stdin
+          package="$RUNNER_TEMP/integration-aggregator-${CHART_VERSION}.tgz"
+          helm package deploy/helm/integration-aggregator \
+            --version "$CHART_VERSION" \
+            --app-version "$APP_VERSION" \
+            --destination "$RUNNER_TEMP"
+          helm push "$package" "oci://ghcr.io/${GHCR_OWNER}/charts"

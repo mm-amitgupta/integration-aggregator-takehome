@@ -1,0 +1,11 @@
+injector:
+  enabled: false
+
+server:
+  dev:
+    enabled: true
+  image:
+    repository: integration-aggregator-openbao-ci
+    tag: "2.7.4"
+    pullPolicy: IfNotPresent
+  extraArgs: "-dev-plugin-dir=/openbao/plugins"

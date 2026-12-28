@@ -1,0 +1,30 @@
+# Local environment values and credentials
+.env
+.env.*
+!.env.example
+*.env.local
+*.secret
+*.secrets
+*.token
+*.pem
+*.key
+token
+token.txt
+*-token.txt
+*-token.json
+*-credentials.json
+credentials.json
+oauth-client*.json
+.envrc
+
+# Generated load-test summaries
+perf/results/
+
+# OpenBao development material
+*unseal*
+*root-token*
+*client-secret*
+
+# Go build output
+/bin/
+/dist/

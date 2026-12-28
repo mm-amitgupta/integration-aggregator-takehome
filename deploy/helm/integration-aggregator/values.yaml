@@ -1,0 +1,39 @@
+replicaCount: 1
+
+image:
+  repository: integration-aggregator
+  tag: local
+  pullPolicy: IfNotPresent
+
+deployment:
+  templateChecksum: ""
+
+service:
+  type: ClusterIP
+  port: 8080
+
+openBao:
+  address: http://openbao.openbao.svc.cluster.local:8200
+  tokenSecretName: integration-aggregator-openbao
+  tokenSecretKey: OPENBAO_TOKEN
+
+oauth:
+  redirectURL: http://localhost:8080/callback
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 128Mi
+
+probes:
+  readiness:
+    initialDelaySeconds: 2
+    periodSeconds: 5
+  liveness:
+    initialDelaySeconds: 5
+    periodSeconds: 10
+
+extraEnv: []
