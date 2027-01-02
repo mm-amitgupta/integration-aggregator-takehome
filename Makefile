@@ -49,7 +49,8 @@ root-token:
 openbao-image:
 	@echo "==> building OpenBao + oauthapp image inside minikube"
 	@minikube -p $(PROFILE) image build -t $(BAO_IMAGE_REPO):$(BAO_IMAGE_TAG) \
-	  --build-opt=build-arg=PLUGIN_REF=$(PLUGIN_REF) deploy/openbao
+	  deploy/openbao
+	@minikube -p $(PROFILE) image ls | grep -q "$(BAO_IMAGE_REPO)" || (echo "ERROR: OpenBao image was not built" >&2; exit 1)
 
 openbao:
 	@echo "==> installing OpenBao (dev mode)"
