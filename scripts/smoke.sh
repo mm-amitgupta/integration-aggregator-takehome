@@ -30,9 +30,21 @@ auth_url=$(jq -r .auth_url <<<"$conn")
 state=$(jq -r .state <<<"$conn")
 echo "auth_url: ${auth_url%%\?*}?..."
 
-step "user consents at the provider (non-interactive mock)"
-redirect=$(curl -sS -o /dev/null -w '%{redirect_url}' "${auth_url/$MOCK_INTERNAL/$MOCK_PUBLIC}")
-[[ $redirect == *"/callback?"* ]] || fail "provider did not redirect to callback"
+step "user consents at the provider (mock OIDC)"
+public_auth_url="${auth_url/$MOCK_INTERNAL/$MOCK_PUBLIC}"
+resp=$(curl -sS -o /tmp/mock-body.txt -w '%{http_code} %{redirect_url}' "$public_auth_url")
+http_code=${resp%% *}; redirect=${resp#* }
+if [[ $redirect != *"/callback?"* && $http_code == 200 ]]; then
+  echo "mock showed a login page, submitting it as '$USER_ID'"
+  resp=$(curl -sS -o /tmp/mock-body.txt -w '%{http_code} %{redirect_url}' -X POST \
+    --data-urlencode "username=$USER_ID" --data-urlencode 'claims={}' "$public_auth_url")
+  http_code=${resp%% *}; redirect=${resp#* }
+fi
+if [[ $redirect != *"/callback?"* ]]; then
+  echo "mock returned HTTP $http_code" >&2
+  head -c 300 /tmp/mock-body.txt >&2; echo >&2
+  fail "provider did not redirect to callback"
+fi
 [[ $redirect == *"state=$state"* ]] || fail "state not echoed by provider"
 echo "provider redirected to /callback with code and state"
 
