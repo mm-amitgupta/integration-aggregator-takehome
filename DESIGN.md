@@ -1,3 +1,4 @@
+
 # DESIGN
 
 ## Architecture
@@ -58,7 +59,7 @@ policy (`deploy/openbao/aggregator-policy.hcl`) and renews it hourly.
 GitHub is the real provider (see `docs/github-demo-transcript.txt`). The
 second provider in CI is navikt/mock-oauth2-server, registered through the
 same `POST /providers` path (as `type: custom`). Google is supported
-(`type: google`).  <!-- If Google's console blocked you, say so here. -->
+(`type: google`).  Google was not tested; the mock OIDC provider serves as the second provider, as the brief allows.
 
 ## What I would change for production
 
