@@ -1,2 +1,13 @@
-# Replace this file with your real run:
-#   ./scripts/github-demo.sh 2>&1 | tee docs/github-demo-transcript.txt
+==> POST /providers (github)  [secret sent to OpenBao only]
+{"name":"github","type":"github","scopes":["read:user"]}
+==> POST /providers/github/users/demo-user/connect
+
+Open this URL in your browser and approve:
+https://github.com/login/oauth/authorize?client_id=Ov231iVxJC1yfYVoRA3K&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fcallback&response_type=code&scope=read%3Auser&state=bj_Xw4sCQISUMP6UasEt-ShiwcBL5Nb5Fne6w2IPUF0
+
+Paste the full URL the browser was redirected to: 
+==> GET /callback
+{"detail":"invalid or expired state"}
+==> GET /github/demo-user
+202 Accepted, Location: /requests/362c1f4a6f3f48b59d003c2e49c00660
+==> GET /requests/362c1f4a6f3f48b59d003c2e49c00660 -> status=failed
