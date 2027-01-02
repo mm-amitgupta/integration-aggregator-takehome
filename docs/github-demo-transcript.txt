@@ -1,0 +1,2 @@
+# Replace this file with your real run:
+#   ./scripts/github-demo.sh 2>&1 | tee docs/github-demo-transcript.txt

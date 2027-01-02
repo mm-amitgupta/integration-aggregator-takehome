@@ -1,0 +1,11 @@
+{
+  "name": "integration-aggregator",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12",
+  "hostRequirements": { "cpus": 4, "memory": "8gb" },
+  "features": {
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {},
+    "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {}
+  },
+  "postCreateCommand": "sudo apt-get update && sudo apt-get install -y jq && pip install -r requirements-dev.txt",
+  "forwardPorts": [8080]
+}

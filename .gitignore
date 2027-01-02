@@ -1,0 +1,17 @@
+# Secrets: never commit
+.env
+*.env
+!.env.example
+.secrets/
+*unseal*
+*root-token*
+*client-secret*
+*.pem
+*.key
+
+# Build / runtime
+__pycache__/
+*.pyc
+.pytest_cache/
+*.tgz
+perf/results/
