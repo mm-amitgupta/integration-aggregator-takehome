@@ -1,0 +1,24 @@
+# openbao-helm values: single dev-mode server with the oauthapp plugin.
+# Dev mode = in-memory storage, auto-unsealed, plain HTTP. See DESIGN.md.
+injector:
+  enabled: false
+ui:
+  enabled: false
+server:
+  image:
+    registry: docker.io
+    repository: local/openbao-oauthapp
+    tag: dev
+    pullPolicy: Never
+  dev:
+    enabled: true
+  extraArgs: "-dev-plugin-dir=/openbao/plugins"
+  dataStorage:
+    enabled: false
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi

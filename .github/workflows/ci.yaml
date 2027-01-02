@@ -1,0 +1,93 @@
+name: ci
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PROFILE: minikube
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -v
+
+  e2e:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: medyagh/setup-minikube@latest
+        with:
+          cpus: 2
+          memory: 6000m
+      - uses: azure/setup-helm@v4
+      - uses: grafana/setup-k6-action@v1
+
+      - name: make up (fresh)
+        run: make up
+      - name: make up (second run must succeed and change nothing)
+        run: make up
+
+      - name: Smoke test + perf test
+        run: make e2e
+
+      - name: Upload perf report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-report
+          path: |
+            perf/report.md
+            perf/results/
+          if-no-files-found: warn
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          kubectl get pods -A
+          kubectl -n aggregator logs deploy/aggregator --tail=200 || true
+          kubectl -n openbao logs openbao-0 --tail=200 || true
+
+  publish:
+    needs: e2e
+    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ env.OWNER }}/integration-aggregator:${{ github.sha }}
+            ghcr.io/${{ env.OWNER }}/integration-aggregator:latest
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+      - uses: azure/setup-helm@v4
+      - name: Package and push Helm chart
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="0.1.${{ github.run_number }}"
+          helm package deploy/chart/integration-aggregator --version "$version" --app-version "${{ github.sha }}"
+          echo "$GH_TOKEN" | helm registry login ghcr.io -u "${{ github.actor }}" --password-stdin
+          helm push "integration-aggregator-${version}.tgz" "oci://ghcr.io/${OWNER}/charts"

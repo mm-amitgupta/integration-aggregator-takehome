@@ -1,0 +1,12 @@
+.git
+.github
+.secrets
+.env
+*.env
+tests
+perf
+docs
+deploy
+scripts
+__pycache__
+*.pyc

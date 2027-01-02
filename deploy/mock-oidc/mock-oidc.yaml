@@ -1,0 +1,44 @@
+# Local OIDC provider for the smoke test (non-interactive: /authorize
+# redirects straight back with a code). Test infrastructure only.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mock-oidc
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-oidc
+  namespace: mock-oidc
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: mock-oidc}
+  template:
+    metadata:
+      labels: {app: mock-oidc}
+    spec:
+      containers:
+        - name: mock-oidc
+          image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+          env:
+            - {name: SERVER_PORT, value: "8080"}
+            - {name: JSON_CONFIG, value: '{"interactiveLogin": false}'}
+          ports:
+            - {name: http, containerPort: 8080}
+          readinessProbe:
+            httpGet: {path: /default/.well-known/openid-configuration, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 384Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-oidc
+  namespace: mock-oidc
+spec:
+  selector: {app: mock-oidc}
+  ports:
+    - {name: http, port: 8080, targetPort: http}

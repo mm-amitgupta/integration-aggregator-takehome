@@ -1,0 +1,70 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "agg.fullname" . }}
+  labels: {{- include "agg.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  # Recreate: state is in memory, so two pods must never overlap mid-rollout.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {{- include "agg.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "agg.selectorLabels" . | nindent 8 }}
+      annotations:
+        {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{- end }}
+    spec:
+      serviceAccountName: {{ include "agg.serviceAccountName" . }}
+      automountServiceAccountToken: false
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - {name: BAO_ADDR, value: {{ .Values.openbao.address | quote }}}
+            - {name: BAO_MOUNT, value: {{ .Values.openbao.mount | quote }}}
+            - {name: BAO_TOKEN_FILE, value: /var/run/secrets/openbao/token}
+            - {name: REDIRECT_URL, value: {{ .Values.app.redirectUrl | quote }}}
+            - {name: WORKERS, value: {{ .Values.app.workers | quote }}}
+            - {name: QUEUE_SIZE, value: {{ .Values.app.queueSize | quote }}}
+            - {name: STATE_TTL_SECONDS, value: {{ .Values.app.stateTtlSeconds | quote }}}
+            - {name: RESULT_TTL_SECONDS, value: {{ .Values.app.resultTtlSeconds | quote }}}
+            - {name: TOKEN_RENEW_SECONDS, value: {{ .Values.app.tokenRenewSeconds | quote }}}
+            - {name: LOG_LEVEL, value: {{ .Values.app.logLevel | quote }}}
+          volumeMounts:
+            - name: openbao-token
+              mountPath: /var/run/secrets/openbao
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          livenessProbe: {{- toYaml .Values.livenessProbe | nindent 12 }}
+          readinessProbe: {{- toYaml .Values.readinessProbe | nindent 12 }}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
+      volumes:
+        - name: openbao-token
+          secret:
+            secretName: {{ .Values.openbao.tokenSecret.name }}
+            items:
+              - key: {{ .Values.openbao.tokenSecret.key }}
+                path: token
+        - name: tmp
+          emptyDir: {}
+      {{- with .Values.nodeSelector }}
+      nodeSelector: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity: {{- toYaml . | nindent 8 }}
+      {{- end }}

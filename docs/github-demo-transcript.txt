@@ -1,0 +1,15 @@
+==> POST /providers (github)  [secret sent to OpenBao only]
+{"name":"github","type":"github","scopes":["read:user"]}
+==> POST /providers/github/users/demo-user/connect
+
+Open this URL in your browser and approve:
+https://github.com/login/oauth/authorize?client_id=Ov23liVxJC1yfYVoRA3K&redirect_uri=http%3A%2F%2Flocalhost%3A8080%2Fcallback&response_type=code&scope=read%3Auser&state=nDQtnCyVFSrZJ3FUI3K4U-ZnwcgvMNX_di8NY-XkIb8
+
+Paste the full URL the browser was redirected to: 
+==> GET /callback
+{"detail":"invalid or expired state"}
+==> GET /github/demo-user
+202 Accepted, Location: /requests/df04d51f490341bc829579b8ed5cf336
+==> GET /requests/df04d51f490341bc829579b8ed5cf336 -> status=done
+access_token: gho_**** (40 chars, masked)
+==> GitHub /user with that token: HTTP 200, login=kupendranaidu

@@ -1,0 +1,9 @@
+Integration Aggregator is deployed as {{ include "agg.fullname" . }}.
+
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "agg.fullname" . }} 8080:{{ .Values.service.port }}
+  curl http://localhost:8080/healthz
+{{- if gt (int .Values.replicaCount) 1 }}
+
+WARNING: replicaCount={{ .Values.replicaCount }}. OAuth state and async request
+state are per-pod memory; callbacks and polls can land on the wrong pod.
+{{- end }}

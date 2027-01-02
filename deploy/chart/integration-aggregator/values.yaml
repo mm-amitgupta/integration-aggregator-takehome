@@ -1,0 +1,77 @@
+# In-memory state (OAuth states, async requests) lives in one process.
+# Keep this at 1 unless you add a shared store: see DESIGN.md.
+replicaCount: 1
+
+image:
+  repository: ghcr.io/OWNER/integration-aggregator
+  tag: ""            # defaults to .Chart.AppVersion
+  pullPolicy: IfNotPresent
+imagePullSecrets: []
+
+nameOverride: ""
+fullnameOverride: ""
+
+openbao:
+  address: http://openbao.openbao.svc:8200
+  mount: oauth2
+  # Kubernetes Secret holding the service's OpenBao token (created by `make up`).
+  tokenSecret:
+    name: aggregator-openbao-token
+    key: token
+
+app:
+  redirectUrl: http://localhost:8080/callback
+  workers: 4
+  queueSize: 1000
+  stateTtlSeconds: 600
+  resultTtlSeconds: 60
+  tokenRenewSeconds: 3600
+  logLevel: INFO
+
+service:
+  type: ClusterIP
+  port: 80
+
+serviceAccount:
+  create: true
+  name: ""
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+livenessProbe:
+  httpGet: {path: /healthz, port: http}
+  initialDelaySeconds: 5
+  periodSeconds: 10
+  timeoutSeconds: 2
+  failureThreshold: 3
+
+# Ready only when OpenBao answers, so traffic is not sent to a pod that cannot serve it.
+readinessProbe:
+  httpGet: {path: /readyz, port: http}
+  periodSeconds: 5
+  timeoutSeconds: 2
+  failureThreshold: 3
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+podAnnotations: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
